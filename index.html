@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESOTERIC — Dove Flight</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d1b;color:#f4f6ff;font-family:system-ui,Arial,sans-serif;display:grid;place-items:center;min-height:100vh}
+.wrap{width:min(100%,520px);padding:14px;text-align:center}.brand{font-size:clamp(27px,8vw,42px);font-weight:900;letter-spacing:5px;color:#b9d9ff;text-shadow:0 0 20px #478dff}
+.sub{color:#9eacc8;font-size:13px;margin:2px 0 8px}.social{display:inline-block;color:#b9d9ff;font-size:12px;font-weight:800;letter-spacing:1px;text-decoration:none;border:1px solid #42618c;border-radius:20px;padding:7px 13px;margin:0 0 12px}.social:active{background:#263f68}.hud{display:flex;justify-content:space-between;padding:9px 13px;background:#121c32;border:1px solid #263957;border-radius:12px;margin-bottom:9px;font-weight:700}
+canvas{display:block;width:100%;aspect-ratio:4/5;background:linear-gradient(#102544,#17203c 65%,#26324b);border:2px solid #42618c;border-radius:16px;box-shadow:0 10px 40px #0008;touch-action:none}
+.help{color:#9eacc8;font-size:12px;margin:10px 0}.controls{display:flex;justify-content:center;gap:22px;margin-top:8px}
+button{border:0;border-radius:14px;background:#263f68;color:white;font-size:27px;font-weight:800;padding:16px 30px;min-width:100px;min-height:64px;box-shadow:0 5px 0 #14233d;touch-action:none}
+#start{background:#70aaff;color:#071426;font-size:16px;min-width:150px;margin:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="brand">ESOTERIC</div><div class="sub">DOVE FLIGHT · COLLECT THE LIGHT</div>
+ <a class="social" href="https://x.com/esotericpigeon" target="_blank" rel="noopener noreferrer">FOLLOW @ESOTERICPIGEON ON X ↗</a>
+ <div class="hud"><span>⭐ <b id="score">0</b></span><span>BEST <b id="best">0</b></span><span>❤️ <b id="lives">3</b></span></div>
+ <canvas id="game" width="400" height="500"></canvas>
+ <button id="start">START GAME</button>
+ <button id="music" style="font-size:13px;min-width:120px;padding:10px 14px;margin:0 0 10px">♫ MUSIC: OFF</button>
+ <div class="controls"><button id="left">◀</button><button id="right">▶</button></div>
+ <div class="help">Move the dove left and right. Collect glowing stars and avoid the dark rocks. Use ← → or the buttons.</div>
+</div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),livesEl=document.getElementById('lives');
+let best=0,score=0,lives=3,running=false,over=false,keys={},items=[],frame=0;
+let audioCtx=null,musicOn=false,musicTimer=null,noteStep=0;
+function startMusic(){
+ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ if(audioCtx.state==='suspended') audioCtx.resume();
+ if(musicTimer) return;
+ const notes=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,261.63,329.63,392,523.25,440,392,329.63,293.66];
+ musicTimer=setInterval(()=>{
+  if(!musicOn)return;
+  const t=audioCtx.currentTime, freq=notes[noteStep%notes.length];noteStep++;
+  const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+  osc.type='sine';osc.frequency.value=freq;
+  gain.gain.setValueAtTime(0.0001,t);gain.gain.exponentialRampToValueAtTime(0.055,t+0.04);gain.gain.exponentialRampToValueAtTime(0.0001,t+0.65);
+  osc.connect(gain);gain.connect(audioCtx.destination);osc.start(t);osc.stop(t+0.7);
+  if(noteStep%4===0){const bass=audioCtx.createOscillator(),bg=audioCtx.createGain();bass.type='triangle';bass.frequency.value=freq/2;bg.gain.setValueAtTime(0.0001,t);bg.gain.exponentialRampToValueAtTime(0.025,t+0.04);bg.gain.exponentialRampToValueAtTime(0.0001,t+0.8);bass.connect(bg);bg.connect(audioCtx.destination);bass.start(t);bass.stop(t+0.85)}
+ },420);
+}
+
+const bird={x:200,y:420};
+bestEl.textContent=best;
+function reset(){score=0;lives=3;items=[];frame=0;bird.x=200;running=true;over=false;scoreEl.textContent=0;livesEl.textContent=3;document.getElementById('start').textContent='RESTART'}
+function spawn(){let star=Math.random()>.35;items.push({x:25+Math.random()*350,y:-20,r:star?11:15,star,vy:2.5+Math.random()*1.7})}
+function drawBird(){
+ ctx.save();ctx.translate(bird.x,bird.y);
+ // wings and body
+ // Rock pigeon: blue-grey body, iridescent neck, dark head and twin wing bars
+ ctx.fillStyle='#78899a';ctx.beginPath();ctx.ellipse(0,0,22,15,-.1,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#526477';ctx.beginPath();ctx.ellipse(-5,-7,15,7,-.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#3e5268';ctx.fillRect(-15,-4,19,2);ctx.fillRect(-12,1,18,2);
+ ctx.fillStyle='#3c4d60';ctx.beginPath();ctx.arc(15,-12,10,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#287f72';ctx.beginPath();ctx.ellipse(8,-4,8,5,-.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#8a5aa8';ctx.beginPath();ctx.ellipse(10,-5,6,3,-.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#e3a2a0';ctx.beginPath();ctx.arc(18,-14,2.2,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#e3b36a';ctx.beginPath();ctx.moveTo(24,-10);ctx.lineTo(34,-7);ctx.lineTo(24,-4);ctx.fill();
+ ctx.fillStyle='#526477';ctx.beginPath();ctx.moveTo(-18,-2);ctx.lineTo(-34,-10);ctx.lineTo(-29,4);ctx.fill();
+ ctx.restore();
+}
+function draw(){
+ ctx.clearRect(0,0,400,500);
+ // stars in sky
+ for(let i=0;i<35;i++){let x=(i*83)%400,y=(i*47)%310;ctx.fillStyle='rgba(210,230,255,.55)';ctx.fillRect(x,y,2,2)}
+ ctx.fillStyle='rgba(140,190,255,.08)';ctx.beginPath();ctx.arc(200,220,145,0,Math.PI*2);ctx.fill();
+ items.forEach(o=>{if(o.star){ctx.fillStyle='#ffe58a';ctx.shadowColor='#ffcf4d';ctx.shadowBlur=16;ctx.font='25px serif';ctx.fillText('★',o.x-12,o.y+9);ctx.shadowBlur=0}else{ctx.fillStyle='#202b3d';ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#65758b';ctx.beginPath();ctx.arc(o.x-5,o.y-5,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d5a45b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(o.x+7,o.y-12);ctx.quadraticCurveTo(o.x+13,o.y-23,o.x+18,o.y-17);ctx.stroke();ctx.fillStyle='#ffbd55';ctx.beginPath();ctx.arc(o.x+18,o.y-17,3,0,Math.PI*2);ctx.fill()}});
+ drawBird();
+ if(!running){ctx.fillStyle='rgba(3,8,20,.55)';ctx.fillRect(0,0,400,500);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 25px system-ui';ctx.fillText(over?'FLIGHT OVER':'READY TO FLY?',200,220);ctx.font='15px system-ui';ctx.fillStyle='#c6d9f5';ctx.fillText(over?'Tap RESTART and try again':'Help Esoteric collect the stars',200,250);ctx.textAlign='left'}
+}
+function tick(){
+ if(running){
+  frame++;if(frame%42===0)spawn();
+  if(keys.ArrowLeft||keys.left)bird.x-=5;if(keys.ArrowRight||keys.right)bird.x+=5;bird.x=Math.max(35,Math.min(365,bird.x));
+  items.forEach(o=>o.y+=o.vy);
+  items=items.filter(o=>{if(Math.abs(o.x-bird.x)<(o.star?25:30)&&Math.abs(o.y-bird.y)<27){if(o.star){score+=10;scoreEl.textContent=score}else{best=Math.max(best,score);bestEl.textContent=best;score=0;lives=3;items=[];frame=0;bird.x=200;scoreEl.textContent=0;livesEl.textContent=3;running=false;over=true;document.getElementById('start').textContent='TRY AGAIN'}return false}return o.y<530});
+ }
+ draw();requestAnimationFrame(tick);
+}
+document.getElementById('start').onclick=reset;
+document.getElementById('music').onclick=()=>{musicOn=!musicOn;document.getElementById('music').textContent=musicOn?'♫ MUSIC: ON':'♫ MUSIC: OFF';if(musicOn)startMusic()};
+document.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});
+document.addEventListener('keyup',e=>keys[e.key]=false);
+function hold(id,key){let b=document.getElementById(id);b.onpointerdown=e=>{e.preventDefault();keys[key]=true};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false))}
+hold('left','left');hold('right','right');
+draw();tick();
+</script>
+</body></html>
